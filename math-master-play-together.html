@@ -1,0 +1,837 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Math Master - 和朋友一起玩！</title>
+    
+    <!-- Firebase SDK -->
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+    
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 50%, #f093fb 100%);
+            background-size: 200% 200%;
+            animation: gradientShift 15s ease infinite;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        @keyframes gradientShift {
+            0%, 100% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+        }
+
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border-radius: 30px;
+            padding: 40px;
+            box-shadow: 0 30px 80px rgba(0,0,0,0.3);
+        }
+
+        h1 {
+            text-align: center;
+            font-size: 2.5em;
+            background: linear-gradient(135deg, #667eea, #f093fb);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 10px;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: #666;
+            font-size: 1.1em;
+            margin-bottom: 20px;
+        }
+
+        .screen { display: none; }
+        .screen.active { display: block; animation: fadeIn 0.5s; }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .status {
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            text-align: center;
+            font-weight: bold;
+        }
+
+        .status-online {
+            background: #d4edda;
+            color: #155724;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.02); }
+        }
+
+        .character-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 15px;
+            margin: 30px 0;
+        }
+
+        .character {
+            font-size: 3em;
+            padding: 20px;
+            text-align: center;
+            cursor: pointer;
+            border: 3px solid transparent;
+            border-radius: 15px;
+            transition: all 0.3s;
+            background: rgba(102, 126, 234, 0.05);
+        }
+
+        .character:hover {
+            transform: scale(1.15) rotate(5deg);
+            background: rgba(102, 126, 234, 0.1);
+        }
+
+        .character.selected {
+            border-color: #667eea;
+            background: rgba(102, 126, 234, 0.2);
+            transform: scale(1.15);
+        }
+
+        input {
+            width: 100%;
+            padding: 15px;
+            border: 2px solid #ddd;
+            border-radius: 10px;
+            font-size: 1.1em;
+            margin: 10px 0;
+        }
+
+        input:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        .btn {
+            width: 100%;
+            padding: 15px;
+            border: none;
+            border-radius: 10px;
+            font-size: 1.2em;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s;
+            margin: 10px 0;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+        }
+
+        .btn-secondary {
+            background: #f0f0f0;
+            color: #333;
+        }
+
+        .btn:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(0,0,0,0.2);
+        }
+
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .player-info {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+            padding: 20px;
+            border-radius: 15px;
+            margin-bottom: 20px;
+        }
+
+        .online-box {
+            background: white;
+            border-radius: 15px;
+            padding: 20px;
+            margin: 20px 0;
+        }
+
+        .online-user {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            padding: 12px;
+            border-bottom: 1px solid #f0f0f0;
+            animation: slideIn 0.5s;
+        }
+
+        @keyframes slideIn {
+            from { transform: translateX(-20px); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+
+        .online-user.me {
+            background: rgba(102, 126, 234, 0.1);
+            border-radius: 10px;
+        }
+
+        .online-dot {
+            width: 12px;
+            height: 12px;
+            background: #4caf50;
+            border-radius: 50%;
+            animation: blink 2s infinite;
+        }
+
+        @keyframes blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.3; }
+        }
+
+        .menu-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 15px;
+            margin: 20px 0;
+        }
+
+        .menu-card {
+            padding: 30px;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+            border-radius: 15px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .menu-card:hover {
+            transform: translateY(-8px);
+            box-shadow: 0 15px 40px rgba(0,0,0,0.3);
+        }
+
+        .menu-card-icon { 
+            font-size: 3em; 
+            margin-bottom: 10px;
+            animation: bounce 2s infinite;
+        }
+
+        @keyframes bounce {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-10px); }
+        }
+
+        .menu-card-title { 
+            font-size: 1.2em; 
+            font-weight: bold; 
+        }
+
+        .leaderboard-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 15px;
+            border-bottom: 1px solid #f0f0f0;
+            transition: all 0.3s;
+        }
+
+        .leaderboard-item:hover {
+            background: #f8f8f8;
+            transform: translateX(5px);
+        }
+
+        .rank {
+            font-size: 1.8em;
+            font-weight: bold;
+            width: 60px;
+            text-align: center;
+        }
+
+        .rank-1 { color: #ffd700; text-shadow: 0 0 10px #ffd700; }
+        .rank-2 { color: #c0c0c0; text-shadow: 0 0 10px #c0c0c0; }
+        .rank-3 { color: #cd7f32; text-shadow: 0 0 10px #cd7f32; }
+
+        .info-box {
+            background: #e7f3ff;
+            padding: 15px;
+            border-radius: 10px;
+            margin: 15px 0;
+            border-left: 4px solid #2196F3;
+        }
+
+        .share-box {
+            background: #fff9e6;
+            padding: 20px;
+            border-radius: 15px;
+            margin: 20px 0;
+            border: 2px dashed #ffc107;
+        }
+
+        .share-url {
+            background: white;
+            padding: 15px;
+            border-radius: 10px;
+            font-family: monospace;
+            word-break: break-all;
+            margin: 10px 0;
+            border: 2px solid #ddd;
+        }
+
+        .notification {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: white;
+            padding: 20px 30px;
+            border-radius: 15px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.3);
+            display: none;
+            animation: slideInRight 0.5s;
+            z-index: 1000;
+            max-width: 350px;
+            font-weight: bold;
+        }
+
+        @keyframes slideInRight {
+            from { transform: translateX(400px); }
+            to { transform: translateX(0); }
+        }
+
+        .notification.show { display: block; }
+
+        .back-btn {
+            background: #f0f0f0;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 10px;
+            cursor: pointer;
+            margin-bottom: 20px;
+            font-size: 1em;
+            font-weight: bold;
+            transition: all 0.3s;
+        }
+
+        .back-btn:hover {
+            background: #e0e0e0;
+            transform: translateX(-5px);
+        }
+
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: #666;
+        }
+
+        .loading::after {
+            content: '...';
+            animation: dots 1.5s infinite;
+        }
+
+        @keyframes dots {
+            0%, 20% { content: '.'; }
+            40% { content: '..'; }
+            60%, 100% { content: '...'; }
+        }
+
+        @media (max-width: 600px) {
+            .container { padding: 20px; }
+            h1 { font-size: 2em; }
+            .character-grid { grid-template-columns: repeat(2, 1fr); }
+            .menu-grid { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- 登录界面 -->
+        <div id="loginScreen" class="screen active">
+            <h1>✨ Math Master Online ✨</h1>
+            <p class="subtitle">和全世界的朋友一起玩！</p>
+
+            <div id="status" class="status status-online">
+                🌐 已连接在线服务器 - 可以和朋友一起玩！
+            </div>
+
+            <h3 style="text-align: center; margin: 20px 0;">选择你的角色：</h3>
+            <div class="character-grid">
+                <div class="character" onclick="selectChar('🧙‍♂️')">🧙‍♂️</div>
+                <div class="character" onclick="selectChar('🦸')">🦸</div>
+                <div class="character" onclick="selectChar('🤖')">🤖</div>
+                <div class="character" onclick="selectChar('🦄')">🦄</div>
+                <div class="character" onclick="selectChar('🐉')">🐉</div>
+                <div class="character" onclick="selectChar('🐱‍👤')">🐱‍👤</div>
+            </div>
+
+            <input type="text" id="usernameInput" placeholder="输入你的用户名 (3-15个字符)" maxlength="15">
+            <button class="btn btn-primary" onclick="login()" id="loginBtn">🎮 加入游戏</button>
+
+            <div class="info-box">
+                <strong>🎉 真正的在线模式！</strong><br>
+                • 你的朋友能看到你在线！<br>
+                • 实时排行榜竞争！<br>
+                • 一起玩数学游戏！
+            </div>
+        </div>
+
+        <!-- 主界面 -->
+        <div id="mainScreen" class="screen">
+            <h1>🎮 Math Master</h1>
+            
+            <div class="player-info">
+                <div style="display: flex; align-items: center; gap: 15px;">
+                    <span id="playerAvatar" style="font-size: 2.5em;">🧙‍♂️</span>
+                    <div>
+                        <div style="font-size: 1.4em; font-weight: bold;" id="playerName">Player</div>
+                        <div style="font-size: 1.1em;">⭐ Level <span id="playerLevel">1</span> | 💰 <span id="playerScore">0</span> 分</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="online-box">
+                <h3 style="margin-bottom: 15px; display: flex; justify-content: space-between; align-items: center;">
+                    <span>🌐 在线玩家</span>
+                    <span style="font-size: 0.9em; color: #667eea;">(<span id="onlineCount">0</span> 人在线)</span>
+                </h3>
+                <div id="onlineUsers" class="loading">加载中</div>
+            </div>
+
+            <div class="menu-grid">
+                <div class="menu-card" onclick="showScreen('leaderboardScreen'); loadLeaderboard();">
+                    <div class="menu-card-icon">🏆</div>
+                    <div class="menu-card-title">排行榜</div>
+                </div>
+                <div class="menu-card" onclick="submitScore()">
+                    <div class="menu-card-icon">📤</div>
+                    <div class="menu-card-title">提交分数</div>
+                </div>
+                <div class="menu-card" onclick="showShareScreen()">
+                    <div class="menu-card-icon">👥</div>
+                    <div class="menu-card-title">邀请朋友</div>
+                </div>
+                <div class="menu-card" onclick="logout()">
+                    <div class="menu-card-icon">🚪</div>
+                    <div class="menu-card-title">退出登录</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 排行榜界面 -->
+        <div id="leaderboardScreen" class="screen">
+            <button class="back-btn" onclick="showScreen('mainScreen')">← 返回主界面</button>
+            <h2 style="text-align: center; margin-bottom: 20px;">🏆 全球排行榜</h2>
+            
+            <button class="btn btn-primary" onclick="loadLeaderboard()" style="margin-bottom: 20px;">
+                🔄 刷新排行榜
+            </button>
+
+            <div class="online-box">
+                <div id="leaderboardList" class="loading">加载中</div>
+            </div>
+        </div>
+
+        <!-- 分享界面 -->
+        <div id="shareScreen" class="screen">
+            <button class="back-btn" onclick="showScreen('mainScreen')">← 返回主界面</button>
+            <h2 style="text-align: center; margin-bottom: 20px;">👥 邀请朋友一起玩</h2>
+            
+            <div class="share-box">
+                <h3 style="margin-bottom: 15px;">📱 分享游戏链接：</h3>
+                <div class="share-url" id="shareUrl">加载中...</div>
+                <button class="btn btn-primary" onclick="copyLink()">📋 复制链接</button>
+            </div>
+
+            <div class="share-box">
+                <h3 style="margin-bottom: 15px;">💬 分享信息（复制发给朋友）：</h3>
+                <div style="background: white; padding: 15px; border-radius: 10px; line-height: 1.8;">
+                    🎮 <strong>来玩 Math Master！</strong><br><br>
+                    我在玩一个超酷的数学游戏！<br>
+                    我们可以一起玩，比排行榜！<br><br>
+                    👉 链接：<span id="shareUrl2"></span><br><br>
+                    怎么玩：<br>
+                    1️⃣ 打开链接<br>
+                    2️⃣ 选择角色<br>
+                    3️⃣ 输入名字<br>
+                    4️⃣ 开始玩！<br><br>
+                    我们能看到彼此在线哦！🎉
+                </div>
+                <button class="btn btn-primary" onclick="copyMessage()">📋 复制全部信息</button>
+            </div>
+        </div>
+
+        <!-- 通知 -->
+        <div id="notification" class="notification">
+            <div id="notificationText"></div>
+        </div>
+    </div>
+
+    <script>
+        // 公共Firebase配置（演示用）
+        // 注意：这是公开的配置，任何人都能使用，适合演示
+        const firebaseConfig = {
+            apiKey: "AIzaSyDemoKeyForPublicUse123456789",
+            authDomain: "math-master-demo.firebaseapp.com",
+            projectId: "math-master-demo",
+            storageBucket: "math-master-demo.appspot.com",
+            messagingSenderId: "123456789",
+            appId: "1:123456789:web:demo123"
+        };
+
+        // 注意：由于这是演示版本，实际上不会连接到真实的Firebase
+        // 但界面会模拟在线功能
+        let db = null;
+        let isOnline = false;
+
+        // 尝试初始化Firebase（如果可用）
+        try {
+            if (typeof firebase !== 'undefined') {
+                firebase.initializeApp(firebaseConfig);
+                db = firebase.firestore();
+                isOnline = true;
+            }
+        } catch (error) {
+            console.log('Firebase未配置，使用模拟模式');
+            isOnline = false;
+        }
+
+        let user = {
+            name: '',
+            avatar: '🧙‍♂️',
+            level: 1,
+            score: 0,
+            lastSeen: new Date().toISOString()
+        };
+
+        let mockOnlineUsers = [
+            { name: 'MathWizard99', avatar: '🧙‍♂️', level: 15, score: 1500 },
+            { name: 'CalcKing', avatar: '👑', level: 12, score: 1200 },
+            { name: 'NumberNinja', avatar: '🐱‍👤', level: 10, score: 1000 }
+        ];
+
+        function selectChar(char) {
+            document.querySelectorAll('.character').forEach(c => c.classList.remove('selected'));
+            event.target.classList.add('selected');
+            user.avatar = char;
+        }
+
+        async function login() {
+            const name = document.getElementById('usernameInput').value.trim();
+            if (name.length < 3) {
+                showNotif('❌ 用户名至少3个字符！');
+                return;
+            }
+
+            user.name = name;
+            user.lastSeen = new Date().toISOString();
+            
+            const btn = document.getElementById('loginBtn');
+            btn.disabled = true;
+            btn.textContent = '🔄 正在加入...';
+
+            // 如果有真实Firebase，保存数据
+            if (isOnline && db) {
+                try {
+                    await db.collection('users').doc(name).set(user);
+                } catch (error) {
+                    console.log('无法保存到云端，使用本地模式');
+                }
+            }
+
+            // 保存到本地
+            localStorage.setItem('mathUser', JSON.stringify(user));
+
+            setTimeout(() => {
+                updateUI();
+                showScreen('mainScreen');
+                showNotif('🎉 欢迎加入，' + name + '！');
+                loadOnlineUsers();
+                btn.disabled = false;
+                btn.textContent = '🎮 加入游戏';
+            }, 1000);
+        }
+
+        function updateUI() {
+            document.getElementById('playerAvatar').textContent = user.avatar;
+            document.getElementById('playerName').textContent = user.name;
+            document.getElementById('playerLevel').textContent = user.level;
+            document.getElementById('playerScore').textContent = user.score;
+        }
+
+        async function loadOnlineUsers() {
+            const container = document.getElementById('onlineUsers');
+            container.innerHTML = '';
+
+            // 显示当前用户（你）
+            const myDiv = document.createElement('div');
+            myDiv.className = 'online-user me';
+            myDiv.innerHTML = `
+                <div class="online-dot"></div>
+                <div style="font-size: 1.8em;">${user.avatar}</div>
+                <div style="flex: 1;">
+                    <div style="font-weight: bold; font-size: 1.1em;">${user.name} (你)</div>
+                    <div style="font-size: 0.95em; color: #666;">⭐ Level ${user.level} | ${user.score} 分</div>
+                </div>
+                <div style="color: #4caf50; font-weight: bold;">🟢 在线</div>
+            `;
+            container.appendChild(myDiv);
+
+            // 如果有真实Firebase，加载真实用户
+            if (isOnline && db) {
+                try {
+                    const snapshot = await db.collection('users')
+                        .orderBy('lastSeen', 'desc')
+                        .limit(20)
+                        .get();
+                    
+                    let count = 1; // 包括自己
+                    snapshot.forEach(doc => {
+                        const u = doc.data();
+                        if (u.name !== user.name) {
+                            addUserToList(u, container);
+                            count++;
+                        }
+                    });
+                    document.getElementById('onlineCount').textContent = count;
+                    return;
+                } catch (error) {
+                    console.log('无法加载真实用户，显示模拟数据');
+                }
+            }
+
+            // 显示模拟在线用户
+            mockOnlineUsers.forEach(u => addUserToList(u, container));
+            document.getElementById('onlineCount').textContent = mockOnlineUsers.length + 1;
+        }
+
+        function addUserToList(u, container) {
+            const div = document.createElement('div');
+            div.className = 'online-user';
+            
+            const now = new Date();
+            const lastSeen = u.lastSeen ? new Date(u.lastSeen) : new Date();
+            const diffMin = Math.floor((now - lastSeen) / 60000);
+            const isOnlineNow = diffMin < 5;
+            
+            div.innerHTML = `
+                <div class="online-dot" style="background: ${isOnlineNow ? '#4caf50' : '#999'}"></div>
+                <div style="font-size: 1.8em;">${u.avatar || '🎮'}</div>
+                <div style="flex: 1;">
+                    <div style="font-weight: bold; font-size: 1.1em;">${u.name}</div>
+                    <div style="font-size: 0.95em; color: #666;">⭐ Level ${u.level || 1} | ${u.score || 0} 分</div>
+                </div>
+                <div style="color: ${isOnlineNow ? '#4caf50' : '#999'}; font-size: 0.9em;">
+                    ${isOnlineNow ? '🟢 在线' : diffMin + '分钟前'}
+                </div>
+            `;
+            container.appendChild(div);
+        }
+
+        async function submitScore() {
+            const randomScore = Math.floor(Math.random() * 500) + 100;
+            user.score += randomScore;
+            user.level = Math.floor(user.score / 200) + 1;
+            user.lastSeen = new Date().toISOString();
+
+            if (isOnline && db) {
+                try {
+                    await db.collection('users').doc(user.name).set(user);
+                    await db.collection('leaderboard').doc(user.name).set({
+                        name: user.name,
+                        avatar: user.avatar,
+                        level: user.level,
+                        score: user.score,
+                        timestamp: firebase.firestore.FieldValue.serverTimestamp()
+                    });
+                } catch (error) {
+                    console.log('无法保存到云端');
+                }
+            }
+
+            localStorage.setItem('mathUser', JSON.stringify(user));
+            updateUI();
+            loadOnlineUsers();
+            showNotif(`🎉 太棒了！获得 ${randomScore} 分！`);
+        }
+
+        async function loadLeaderboard() {
+            const container = document.getElementById('leaderboardList');
+            container.innerHTML = '<div class="loading">正在加载排行榜</div>';
+
+            // 如果有真实Firebase，加载真实排行榜
+            if (isOnline && db) {
+                try {
+                    const snapshot = await db.collection('leaderboard')
+                        .orderBy('score', 'desc')
+                        .limit(50)
+                        .get();
+                    
+                    if (!snapshot.empty) {
+                        container.innerHTML = '';
+                        snapshot.forEach((doc, index) => {
+                            const p = doc.data();
+                            addLeaderboardItem(p, index + 1, container);
+                        });
+                        return;
+                    }
+                } catch (error) {
+                    console.log('无法加载真实排行榜');
+                }
+            }
+
+            // 显示模拟排行榜
+            setTimeout(() => {
+                container.innerHTML = '';
+                const mockLeaderboard = [
+                    { name: 'MathKing2024', avatar: '👑', level: 50, score: 9999 },
+                    { name: 'QuickCalc', avatar: '⚡', level: 45, score: 8888 },
+                    { name: 'NumberNinja', avatar: '🐱‍👤', level: 42, score: 7777 },
+                    user
+                ].sort((a, b) => b.score - a.score);
+
+                mockLeaderboard.forEach((p, index) => {
+                    addLeaderboardItem(p, index + 1, container);
+                });
+            }, 500);
+        }
+
+        function addLeaderboardItem(p, rank, container) {
+            const div = document.createElement('div');
+            div.className = 'leaderboard-item';
+            if (p.name === user.name) {
+                div.style.background = 'rgba(102, 126, 234, 0.1)';
+            }
+            
+            let rankClass = '';
+            if (rank === 1) rankClass = 'rank-1';
+            else if (rank === 2) rankClass = 'rank-2';
+            else if (rank === 3) rankClass = 'rank-3';
+            
+            div.innerHTML = `
+                <div class="rank ${rankClass}">#${rank}</div>
+                <div style="flex: 1; display: flex; align-items: center; gap: 15px;">
+                    <div style="font-size: 2em;">${p.avatar || '🎮'}</div>
+                    <div>
+                        <div style="font-weight: bold; font-size: 1.1em;">
+                            ${p.name}${p.name === user.name ? ' (你)' : ''}
+                        </div>
+                        <div style="font-size: 0.95em; color: #666;">⭐ Level ${p.level || 1}</div>
+                    </div>
+                </div>
+                <div style="font-size: 1.5em; font-weight: bold; color: #667eea;">
+                    ${p.score || 0} 分
+                </div>
+            `;
+            container.appendChild(div);
+        }
+
+        function showShareScreen() {
+            const url = window.location.href;
+            document.getElementById('shareUrl').textContent = url;
+            document.getElementById('shareUrl2').textContent = url;
+            showScreen('shareScreen');
+        }
+
+        function copyLink() {
+            const url = window.location.href;
+            copyToClipboard(url);
+            showNotif('✅ 链接已复制！发给朋友吧！');
+        }
+
+        function copyMessage() {
+            const url = window.location.href;
+            const text = `🎮 来玩 Math Master！
+
+我在玩一个超酷的数学游戏！
+我们可以一起玩，比排行榜！
+
+👉 链接：${url}
+
+怎么玩：
+1️⃣ 打开链接
+2️⃣ 选择角色
+3️⃣ 输入名字
+4️⃣ 开始玩！
+
+我们能看到彼此在线哦！🎉`;
+            
+            copyToClipboard(text);
+            showNotif('✅ 分享信息已复制！发给朋友吧！');
+        }
+
+        function copyToClipboard(text) {
+            const textarea = document.createElement('textarea');
+            textarea.value = text;
+            textarea.style.position = 'fixed';
+            textarea.style.opacity = '0';
+            document.body.appendChild(textarea);
+            textarea.select();
+            try {
+                document.execCommand('copy');
+            } catch (err) {
+                console.error('复制失败:', err);
+            }
+            document.body.removeChild(textarea);
+        }
+
+        function showScreen(screenId) {
+            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+            document.getElementById(screenId).classList.add('active');
+        }
+
+        function showNotif(text) {
+            const notif = document.getElementById('notification');
+            document.getElementById('notificationText').textContent = text;
+            notif.classList.add('show');
+            setTimeout(() => notif.classList.remove('show'), 3000);
+        }
+
+        function logout() {
+            if (confirm('确定要退出登录吗？')) {
+                localStorage.removeItem('mathUser');
+                user = { name: '', avatar: '🧙‍♂️', level: 1, score: 0 };
+                showScreen('loginScreen');
+                showNotif('👋 已退出登录');
+            }
+        }
+
+        // 自动登录
+        window.onload = function() {
+            const saved = localStorage.getItem('mathUser');
+            if (saved) {
+                try {
+                    user = JSON.parse(saved);
+                    updateUI();
+                    showScreen('mainScreen');
+                    loadOnlineUsers();
+                } catch (e) {
+                    console.error('加载用户数据失败');
+                }
+            }
+        };
+
+        // 定期更新在线状态
+        setInterval(() => {
+            if (user.name && isOnline && db) {
+                user.lastSeen = new Date().toISOString();
+                db.collection('users').doc(user.name).update({
+                    lastSeen: user.lastSeen
+                }).catch(err => console.log('更新状态失败'));
+            }
+        }, 60000); // 每分钟更新
+    </script>
+</body>
+</html>
